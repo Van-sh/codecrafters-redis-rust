@@ -1,27 +1,30 @@
-#![allow(unused_imports)]
-use std::{
-    io::{Read, Write},
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
 };
 
-fn main() {
+#[tokio::main]
+async fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     println!("Logs from your program will appear here!");
 
-    // Uncomment the code below to pass the first stage
+    let listener = TcpListener::bind("127.0.0.1:6379").await.unwrap();
 
-    let listener = TcpListener::bind("127.0.0.1:6379").unwrap();
-
-    for stream in listener.incoming() {
+    loop {
+        let stream = listener.accept().await;
         match stream {
-            Ok(mut stream) => {
-                let mut buf = [0u8; 2048];
-                while let Ok(_size) = stream.read(&mut buf) {
-                    stream.write_all(b"+PONG\r\n").unwrap();
-                }
+            Ok((mut stream, _)) => {
+                println!("Accepting a new connection {stream:?}");
+
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 2048];
+                    while let Ok(_size) = stream.read(&mut buf).await {
+                        stream.write_all(b"+PONG\r\n").await.unwrap();
+                    }
+                });
             }
             Err(e) => {
-                println!("error: {}", e);
+                println!("error: {e}");
             }
         }
     }
